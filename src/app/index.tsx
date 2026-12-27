@@ -69,6 +69,17 @@ function rattern(schlaege: number) {
   }
 }
 
+function Knopf({ text, grau, onPress }: { text: string; grau?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.knopf, grau && styles.knopfGrau, pressed && styles.knopfGedrueckt]}>
+      <Text style={styles.knopfText}>{text}</Text>
+    </Pressable>
+  );
+}
+
 export default function App() {
   const fenster = useWindowDimensions();
   const rand = useSafeAreaInsets();
@@ -86,6 +97,7 @@ export default function App() {
   const [konfetti, setKonfetti] = useState(0); // 0 = keins, sonst das wievielte
   const [ton, setTon] = useState(true);
   const [gefeiert, setGefeiert] = useState(false); // neuer Rekord wird pro Spiel nur einmal gefeiert
+  const [pause, setPause] = useState(false);
   const [geladen, setGeladen] = useState(false); // erst laden, dann speichern: sonst wäre der alte Stand weg
   // platz: wo der Block landen würde, null = passt hier nicht
   const [zug, setZug] = useState<{ nummer: number; platz: { zeile: number; spalte: number } | null } | null>(null);
@@ -240,6 +252,7 @@ export default function App() {
     setLandung(null);
     setKonfetti(0);
     setGefeiert(false);
+    setPause(false);
   }
 
   // Vorschau: wo der Block landet und welche Linien dabei verschwinden würden
@@ -266,8 +279,16 @@ export default function App() {
         accessibilityLabel="Ton"
         aria-checked={ton}
         onPress={tonUmschalten}
-        style={[styles.ton, { top: rand.top + 8 }]}>
+        style={[styles.eckknopf, styles.rechts, { top: rand.top + 8 }]}>
         <Text style={styles.tonText}>{ton ? '🔊' : '🔇'}</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Pause"
+        onPress={() => setPause(true)}
+        style={[styles.eckknopf, styles.links, { top: rand.top + 8 }]}>
+        <View style={styles.pauseStrich} />
+        <View style={styles.pauseStrich} />
       </Pressable>
       <Text style={styles.rekord}>Rekord {rekord.toLocaleString('de-DE')}</Text>
       <Huepfer bei={punkte}>
@@ -357,12 +378,15 @@ export default function App() {
           <Text style={styles.rekord}>
             {punkte > 0 && punkte === rekord ? 'Neuer Rekord!' : `Rekord ${rekord.toLocaleString('de-DE')}`}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={neuesSpiel}
-            style={({ pressed }) => [styles.knopf, pressed && styles.knopfGedrueckt]}>
-            <Text style={styles.knopfText}>Nochmal</Text>
-          </Pressable>
+          <Knopf text="Nochmal" onPress={neuesSpiel} />
+        </Animated.View>
+      )}
+
+      {pause && (
+        <Animated.View entering={FadeIn.duration(150)} style={styles.ende}>
+          <Text style={styles.endeText}>Pause</Text>
+          <Knopf text="Weiterspielen" onPress={() => setPause(false)} />
+          <Knopf text="Neu starten" grau onPress={neuesSpiel} />
         </Animated.View>
       )}
     </View>
@@ -371,9 +395,10 @@ export default function App() {
 
 const styles = StyleSheet.create({
   seite: { flex: 1, justifyContent: 'center', alignItems: 'center', userSelect: 'none', overflow: 'hidden' },
-  ton: {
+  eckknopf: {
     position: 'absolute',
-    right: 16,
+    flexDirection: 'row',
+    gap: 5,
     width: 48,
     height: 48,
     borderRadius: 24,
@@ -381,6 +406,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.25)',
   },
+  links: { left: 16 },
+  rechts: { right: 16 },
+  pauseStrich: { width: 5, height: 18, borderRadius: 2, backgroundColor: 'white' },
   tonText: { fontSize: 22 },
   punkte: { color: 'white', fontSize: 60, fontWeight: '900', fontVariant: ['tabular-nums'] },
   rekord: { color: GOLD, fontSize: 18, fontWeight: '700' },
@@ -416,6 +444,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 5,
     borderBottomColor: 'rgba(0,0,0,0.3)',
   },
+  knopfGrau: { backgroundColor: '#5a6390' },
   knopfGedrueckt: { transform: [{ translateY: 3 }] },
   knopfText: { color: 'white', fontSize: 22, fontWeight: '900' },
 });
