@@ -54,6 +54,7 @@ const ABSTAND_FINGER = 50; // so weit schwebt der Block über dem Finger
 const RAHMEN = 7; // Rand vom Spielfeld bis zum ersten Feld
 const REKORD = 'rekord';
 const TON = 'ton';
+const SPIELSTAND = 'spielstand';
 
 // Lange Formen werden in der Auswahl kleiner, damit sie sich nicht berühren
 const kleiner = (form: Form) => Math.min(0.6, 2.4 / Math.max(form.felder.length, form.felder[0].length));
@@ -85,6 +86,7 @@ export default function App() {
   const [konfetti, setKonfetti] = useState(0); // 0 = keins, sonst das wievielte
   const [ton, setTon] = useState(true);
   const [gefeiert, setGefeiert] = useState(false); // neuer Rekord wird pro Spiel nur einmal gefeiert
+  const [geladen, setGeladen] = useState(false); // erst laden, dann speichern: sonst wäre der alte Stand weg
   // platz: wo der Block landen würde, null = passt hier nicht
   const [zug, setZug] = useState<{ nummer: number; platz: { zeile: number; spalte: number } | null } | null>(null);
   const finger = useRef<number | null>(null); // nur der erste Finger zählt
@@ -110,7 +112,25 @@ export default function App() {
         setzeTon(wert !== 'aus');
       })
       .catch(() => {});
+    AsyncStorage.getItem(SPIELSTAND)
+      .then((wert) => {
+        if (!wert) return;
+        const stand = JSON.parse(wert);
+        setFeld(stand.feld);
+        setAuswahl(stand.auswahl);
+        setPunkte(stand.punkte);
+        setKombo(stand.kombo);
+        setGefeiert(stand.gefeiert);
+      })
+      .catch(() => {}) // kaputter Spielstand: einfach neues Spiel
+      .finally(() => setGeladen(true));
   }, []);
+
+  // Nach jedem Zug speichern, damit auch beim Wegwischen der App nichts verloren geht
+  useEffect(() => {
+    if (!geladen) return;
+    AsyncStorage.setItem(SPIELSTAND, JSON.stringify({ feld, auswahl, punkte, kombo, gefeiert })).catch(() => {});
+  }, [geladen, feld, auswahl, punkte, kombo, gefeiert]);
 
   function tonUmschalten() {
     setTon(!ton);
@@ -235,6 +255,8 @@ export default function App() {
   const schwebeStil = useAnimatedStyle(() => ({
     transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: groesse.get() }],
   }));
+
+  if (!geladen) return <Hintergrund kombo={0} />;
 
   return (
     <View style={styles.seite}>
